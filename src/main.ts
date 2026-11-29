@@ -1,4 +1,4 @@
-import { Camera, Rendrer } from "./graphic/renderer"
+import { Camera, Renderer } from "./graphic/renderer"
 import { Voxel } from "./graphic/voxel";
 import { GameInputManager } from "./InputManager"
 import { deg } from "./math/scalar";
@@ -9,7 +9,7 @@ const canvas = document.getElementById("can") as HTMLCanvasElement
 canvas.width = innerWidth * devicePixelRatio
 canvas.height = innerHeight * devicePixelRatio
 
-const renderer = await Rendrer.create(canvas)
+const renderer = await Renderer.create(canvas)
 const camera = new Camera(deg(60), canvas.width / canvas.height)
 const gameInput = new GameInputManager(canvas)
 

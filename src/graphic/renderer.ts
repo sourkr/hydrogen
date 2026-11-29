@@ -5,7 +5,7 @@ import { mat4 } from "../math/matrix"
 import { Voxel } from "./voxel";
 import { getDevice } from "./gpu";
 
-export class Rendrer {
+export class Renderer {
     mesh: MeshManager
 
     #context: GPUCanvasContext
@@ -20,7 +20,7 @@ export class Rendrer {
     #depthTexture: GPUTexture
 
     static async create(canvas: HTMLCanvasElement) {
-        return new Rendrer(canvas, await getDevice())
+        return new Renderer(canvas, await getDevice())
     }
 
     private constructor(canvas: HTMLCanvasElement, device: GPUDevice) {
