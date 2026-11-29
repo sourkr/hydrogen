@@ -27,7 +27,7 @@ canvas.addEventListener("click", () => {
 const speed = 2
 const sensitivity = 0.002
 
-let lastTime = 0
+let lastTime = performance.now()
 
 function frame(t: number = 0) {
     const deltaTime = (t - lastTime) / 1000

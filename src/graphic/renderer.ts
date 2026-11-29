@@ -119,8 +119,7 @@ export class Rendrer {
 
             primitive: {
 
-                topology: "line-strip"
-                // topology: "triangle-list"
+                topology: "triangle-list"
             }
         })
     }
