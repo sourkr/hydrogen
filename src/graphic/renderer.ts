@@ -1,9 +1,8 @@
 import vertex from "../assets/shader/vertex.wgsl?raw"
 import fragment from "../assets/shader/fragment.wgsl?raw"
-import { vec3 } from "../math/vector"
-import { mat4 } from "../math/matrix"
-import { Voxel } from "./voxel";
+import { Face, Voxel } from "./voxel";
 import { getDevice } from "./gpu";
+import { mat4, vec3 } from "wgpu-matrix";
 
 export class Renderer {
     mesh: MeshManager
@@ -90,7 +89,7 @@ export class Renderer {
                 module: vertexShader,
 
                 buffers: [{
-                    arrayStride: vec3.BYTE_LENGTH * 2,
+                    arrayStride: 12 * 2,
 
                     attributes: [
                         {
@@ -156,13 +155,13 @@ export class Renderer {
 }
 
 export class Camera {
-    static readonly BYTE_LENGTH = mat4.BYTE_LENGTH * 2
+    static readonly BYTE_LENGTH = 4 * 4 * 4 * 2
 
     #projection = mat4.create()
     #view = mat4.create()
     
     front = vec3.create(0, 0, 1)
-    up = vec3.create(0, 1, 0)
+    up    = vec3.create(0, 1, 0)
     right = vec3.create(1, 0, 0)
     
     position = vec3.create()
@@ -256,32 +255,8 @@ export class Camera {
     }
 }
 
-enum Face {
-    SOUTH,
-    NORTH,
-    EAST,
-    WEST,
-    TOP,
-    BOTTOM
-}
 
-const FACES = new Map([
-    [Face.SOUTH , { n: [  0,  0, -1 ], u: [  1, 0,  0 ], v: [ 0, 1, 0 ] }],
-    [Face.EAST  , { n: [  1,  0,  0 ], u: [  0, 0,  1 ], v: [ 0, 1, 0 ] }],
-    [Face.NORTH , { n: [  0,  0,  1 ], u: [ -1, 0,  0 ], v: [ 0, 1, 0 ] }],
-    [Face.WEST  , { n: [ -1,  0,  0 ], u: [  0, 0, -1 ], v: [ 0, 1, 0 ] }],
-    [Face.TOP   , { n: [  0,  1,  0 ], u: [  1, 0,  0 ], v: [ 0, 0, 1 ] }],
-    [Face.BOTTOM, { n: [  0, -1,  0 ], u: [ -1, 0,  0 ], v: [ 0, 0, 1 ] }],
-])
 
-const CORNERS = [
-    [ -1, -1 ],
-    [ -1,  1 ],
-    [  1,  1 ],
-    [  1, -1 ],
-    [ -1, -1 ],
-    [  1,  1 ],
-]
 
 class MeshManager {
     buffer: GPUBuffer
@@ -289,8 +264,9 @@ class MeshManager {
 
     #device: GPUDevice
     #cpuBuffer = new Float32Array(1024 * 4)
-    #length = 0
+    // #length = 0
     #offset = 0
+    #capacity = 1024 * 4 * 4
 
     constructor(device: GPUDevice) {
         this.#device = device
@@ -302,42 +278,20 @@ class MeshManager {
     }
 
     add(voxel: Voxel) {
-        let offset = 0
+        // let offset = 0
 
-        if (this.#length > (this.#cpuBuffer.length - vec3.ELEMENT_COUNT * 2 * CORNERS.length)) {
+        if (this.#offset > (this.#capacity - Voxel.BYTES_PER_FACE * 6)) {
             throw new Error("out of veretex buffer capacity.")
         }
 
-        for(const [ face, _ ] of FACES) {
-            this.createFace(face, voxel.position, voxel.color, this.#cpuBuffer, offset)
-            offset += 3 * 2 * CORNERS.length
-            this.vertexCount += CORNERS.length
-        }
+        voxel.createFace(Face.NORTH , this.#device, this.buffer, this.#offset)
+        voxel.createFace(Face.SOUTH , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE)
+        voxel.createFace(Face.EAST  , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 2)
+        voxel.createFace(Face.WEST  , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 3)
+        voxel.createFace(Face.TOP   , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 4)
+        voxel.createFace(Face.BOTTOM, this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 5)
 
-        this.#device.queue.writeBuffer(this.buffer, this.#offset, this.#cpuBuffer, 0, offset * Float32Array.BYTES_PER_ELEMENT)
-        this.#offset += offset * Float32Array.BYTES_PER_ELEMENT
-        console.log(this.#cpuBuffer)
-    }
-
-    createFace(face: Face, position: vec3, color: vec3, buffer: Float32Array, offset: number) {
-        const { n , u, v } = FACES.get(face)!
-
-        for(let [ a, b ] of CORNERS) {
-            const au = vec3.mulScalar(u, a)
-            const bv = vec3.mulScalar(v, b)
-            
-            const vertex = vec3.addScaled(position, vec3.add(n, vec3.add(au, bv)), 0.5)
-
-            buffer[offset] = vertex[0]
-            buffer[offset + 1] = vertex[1]
-            buffer[offset + 2] = vertex[2]
-
-            buffer[offset + 3] = color[0]
-            buffer[offset + 4] = color[1]
-            buffer[offset + 5] = color[2]
-
-
-            offset += 6
-        }
+        this.#offset += Voxel.BYTES_PER_FACE * 6
+        this.vertexCount += 12 * 3       
     }
 }

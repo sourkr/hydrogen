@@ -1,8 +1,7 @@
+import { vec3 } from "wgpu-matrix";
 import { Camera, Renderer } from "./graphic/renderer"
 import { Voxel } from "./graphic/voxel";
 import { GameInputManager } from "./InputManager"
-import { deg } from "./math/scalar";
-import { vec3 } from "./math/vector";
 
 const canvas = document.getElementById("can") as HTMLCanvasElement
 
@@ -10,14 +9,14 @@ canvas.width = innerWidth * devicePixelRatio
 canvas.height = innerHeight * devicePixelRatio
 
 const renderer = await Renderer.create(canvas)
-const camera = new Camera(deg(60), canvas.width / canvas.height)
+const camera = new Camera(Math.PI / 3, canvas.width / canvas.height)
 const gameInput = new GameInputManager(canvas)
 
 async function main() {
     renderer.mesh.add(new Voxel(vec3.create(0, 0, 2), vec3.create(1, 0, 0)))
     renderer.mesh.add(new Voxel(vec3.create(1, 0, 2), vec3.create(0, 0, 1)))
 
-    frame()
+    requestAnimationFrame(frame)
 }
 
 canvas.addEventListener("click", () => {

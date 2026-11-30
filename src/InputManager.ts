@@ -1,4 +1,4 @@
-import { vec2, vec3 } from "./math/vector";
+import { vec2, vec3 } from "wgpu-matrix";
 
 const MOVEMENT_KEY_MAP = new Map([
     ["KeyS",      vec3.create( 0,  0, -1)],
