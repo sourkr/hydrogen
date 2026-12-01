@@ -13,8 +13,17 @@ const camera = new Camera(Math.PI / 3, canvas.width / canvas.height)
 const gameInput = new GameInputManager(canvas)
 
 async function main() {
-    renderer.mesh.add(new Voxel(vec3.create(0, 0, 2), vec3.create(1, 0, 0)))
-    renderer.mesh.add(new Voxel(vec3.create(1, 0, 2), vec3.create(0, 0, 1)))
+    for(let z = 0; z < 16; z++) {
+        for(let x = 0; x < 16; x++) {
+            renderer.mesh.add(new Voxel(vec3.create(x, 0, z), vec3.create(x/15, z/15, 1)))
+        }
+    }
+
+    renderer.mesh.createMesh()
+    
+    console.log(`vertex count: ${renderer.mesh.vertexCount}`)
+
+    vec3.set(8, 2, 8, camera.position)
 
     requestAnimationFrame(frame)
 }

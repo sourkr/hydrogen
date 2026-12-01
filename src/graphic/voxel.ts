@@ -51,17 +51,17 @@ export class Voxel {
         if (n[3] == -1) return Face.SOUTH
     }
 
-    createFace(face: Face, device: GPUDevice, buffer: GPUBuffer, offset: number) {
+    static createFace(face: Face, position: Vec3, color: Vec3, device: GPUDevice, buffer: GPUBuffer, offset: number) {
         const { n , u, v } = FACES.get(face)!
 
         for(let [ a, b ] of CORNERS) {
             const au = vec3.mulScalar(u, a)
             const bv = vec3.mulScalar(v, b)
             
-            const vertex = vec3.addScaled(this.position, vec3.add(n, vec3.add(au, bv)), 0.5)
+            const vertex = vec3.addScaled(position, vec3.add(n, vec3.add(au, bv)), 0.5)
 
             device.queue.writeBuffer(buffer, offset, vertex)
-            device.queue.writeBuffer(buffer, offset + 12, this.color)
+            device.queue.writeBuffer(buffer, offset + 12, color)
 
             offset += Voxel.BYTES_PER_VERTEX
         }

@@ -2,7 +2,7 @@ import vertex from "../assets/shader/vertex.wgsl?raw"
 import fragment from "../assets/shader/fragment.wgsl?raw"
 import { Face, Voxel } from "./voxel";
 import { getDevice } from "./gpu";
-import { mat4, vec3 } from "wgpu-matrix";
+import { mat4, vec3, type Vec3 } from "wgpu-matrix";
 
 export class Renderer {
     mesh: MeshManager
@@ -256,42 +256,98 @@ export class Camera {
 }
 
 
-
+interface VoxelData {
+    faces: Face[],
+    color: Vec3
+}
 
 class MeshManager {
     buffer: GPUBuffer
     vertexCount = 0
 
     #device: GPUDevice
-    #cpuBuffer = new Float32Array(1024 * 4)
-    // #length = 0
     #offset = 0
-    #capacity = 1024 * 4 * 4
+    #capacity = 1024 * 82 // bytes
+
+    #voxels: VoxelData[][][] = []
 
     constructor(device: GPUDevice) {
         this.#device = device
 
         this.buffer = device.createBuffer({
-            size: this.#cpuBuffer.byteLength,
+            size: this.#capacity,
             usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
         })
     }
 
     add(voxel: Voxel) {
-        // let offset = 0
+        const position = new Int32Array(3)
+        vec3.clone(voxel.position, position)
 
-        if (this.#offset > (this.#capacity - Voxel.BYTES_PER_FACE * 6)) {
-            throw new Error("out of veretex buffer capacity.")
+        const voxelData = {
+            faces: [ Face.NORTH, Face.SOUTH, Face.EAST, Face.WEST, Face.TOP, Face.BOTTOM ],
+            color: voxel.color
         }
 
-        voxel.createFace(Face.NORTH , this.#device, this.buffer, this.#offset)
-        voxel.createFace(Face.SOUTH , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE)
-        voxel.createFace(Face.EAST  , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 2)
-        voxel.createFace(Face.WEST  , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 3)
-        voxel.createFace(Face.TOP   , this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 4)
-        voxel.createFace(Face.BOTTOM, this.#device, this.buffer, this.#offset + Voxel.BYTES_PER_FACE * 5)
+        // console.log(vec3.add(position, [1, 0, 0], new Int32Array(3))es)
+        const west = this.#get(vec3.add(position, [-1, 0, 0], new Int32Array(3)))
+        const south = this.#get(vec3.add(position, [0, 0, -1], new Int32Array(3)))
 
-        this.#offset += Voxel.BYTES_PER_FACE * 6
-        this.vertexCount += 12 * 3       
+        if (west) {
+            west.faces.splice(west.faces.indexOf(Face.EAST), 1)
+            voxelData.faces.splice(voxelData.faces.indexOf(Face.WEST), 1)
+        }
+
+        if (south) {
+            south.faces.splice(south.faces.indexOf(Face.NORTH), 1)
+            voxelData.faces.splice(voxelData.faces.indexOf(Face.SOUTH), 1)
+        }
+        
+        this.#set(position, voxelData)
+
+        // this.#createMesh()
+    }
+
+    createMesh() {
+        const faceCount = this.#voxels.flat(2).reduce((count, voxel) => count + voxel.faces.length, 0)
+
+        if (this.#capacity < faceCount * Voxel.BYTES_PER_FACE) {
+            throw new Error("out of vertex buffer")
+        }
+
+        let offset = 0
+        this.vertexCount = 0
+
+        for(const z in this.#voxels) {
+            for(const y in this.#voxels[z]) {
+                for(const x in this.#voxels[z][y]) {
+                    const voxel = this.#voxels[z][y][x]
+                    for(const face of voxel.faces) {
+                        Voxel.createFace(
+                            face,
+                            vec3.create(parseInt(x), parseInt(y), parseInt(z)),
+                            voxel.color,
+                            this.#device,
+                            this.buffer,
+                            offset
+                        )
+
+                        offset += Voxel.BYTES_PER_FACE
+                        this.vertexCount += 6
+                    }
+                }
+            }
+        }
+    }
+
+    #set(position: Int32Array, voxel: VoxelData) {
+        if (!this.#voxels[position[2]]) this.#voxels[position[2]] = []
+        if (!this.#voxels[position[2]][position[1]]) this.#voxels[position[2]][position[1]] = []
+
+        this.#voxels[position[2]][position[1]][position[0]] = voxel
+    }
+
+    #get(position: Int32Array) {
+        return this.#voxels[position[2]]?.[position[1]]?.[position[0]]
     }
 }
